@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Live Location Tracking</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    #map { 
+      height: 400px; 
+      width: 100%; 
+      border: 2px solid black;
+    }
+  </style>
+</head>
+<body>
+
+<h2>Delivery Boy Live Tracking</h2>
+<div id="map"></div>
+<div style="display:flex; gap:10px; margin:20px 0;">
+  <input class="otp-input" maxlength="1">
+  <input class="otp-input" maxlength="1">
+  <input class="otp-input" maxlength="1">
+  <input class="otp-input" maxlength="1">
+ 
+</div>
+
+<button id="submitOtpBtn">Verify OTP</button>
+
+<script>
+let currentLat = null;
+let currentLng = null;
+
+  let map;
+  let marker;          
+  let customerMarker;   
+  let polyline;
+  let path = [];
+
+ 
+  const blueIcon = new L.Icon({
+    iconUrl: "https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-blue.png",
+    shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
+    iconSize: [25, 41],
+    iconAnchor: [12, 41],
+    popupAnchor: [1, -34],
+    shadowSize: [41, 41]
+  });
+
+  
+  const redIcon = new L.Icon({
+    iconUrl: "https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png",
+    shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
+    iconSize: [25, 41],
+    iconAnchor: [12, 41],
+    popupAnchor: [1, -34],
+    shadowSize: [41, 41]
+  });
+
+
+ 
+
+  navigator.geolocation.watchPosition(
+    (pos) => {
+
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+currentLat = lat;
+currentLng = lng;
+
+
+      if (!map) {
+        map = L.map("map").setView([lat, lng], 16);
+
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19
+        }).addTo(map);
+
+        marker = L.marker([lat, lng], { icon: blueIcon }).addTo(map);
+
+        polyline = L.polyline([], { color: "red" }).addTo(map);
+
+    
+        setInterval(loadCustomerLocation, 1000);
+      }
+
+      path.push([lat, lng]);
+      polyline.setLatLngs(path);
+
+      marker.setLatLng([lat, lng]);
+      marker.bindPopup("Delivery Boy Location");
+      map.panTo([lat, lng]);
+
+    },
+
+    (err) => {
+      console.error(err);
+      alert("Please enable location permissions.");
+    },
+
+    { enableHighAccuracy: true }
+  );
+
+
+
+ 
+   async function loadCustomerLocation() {
+    const res = await fetch("http://localhost:8080/location");
+    const data = await res.json();
+    console.log("Customer location data:", data);
+    if (!data.success) return;
+
+    const lat = data.location.lat;
+    const lng = data.location.lng;
+
+    if (!customerMarker) {
+      customerMarker = L.marker([lat, lng], { icon: redIcon }).addTo(map);
+      customerMarker.bindPopup("Customer Location");
+    } else {
+      customerMarker.setLatLng([lat, lng]);
+    }
+  }
+
+  
+  
+ async function sendMyLocation() {
+  if (currentLat === null || currentLng === null) return;
+
+  try {
+    await fetch("http://localhost:8080/update-location", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        lat: currentLat,
+        lng: currentLng,
+        timestamp: Date.now()
+      })
+    });
+
+    console.log("Sent location to server:", currentLat, currentLng);
+  } catch (err) {
+    console.error("Failed to send location:", err);
+  }
+}
+
+setInterval(loadCustomerLocation, 5000);
+setInterval(sendMyLocation, 5000);
+
+
+</script>
+<script>
+const inputs = document.querySelectorAll(".otp-input");
+
+
+inputs.forEach((input, index) => {
+
+  input.addEventListener("input", () => {
+    input.value = input.value.replace(/\D/g, "");
+
+    if (input.value && index < 3) {
+      inputs[index + 1].focus();
+    }
+  });
+
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Backspace" && !input.value && index > 0) {
+      inputs[index - 1].focus();
+    }
+  });
+});
+
+
+inputs[0].addEventListener("paste", (e) => {
+  const paste = e.clipboardData.getData("text").replace(/\D/g, "");
+  if (paste.length === 4) {
+    inputs.forEach((inp, i) => inp.value = paste[i] || "");
+  }
+});
+
+
+document.getElementById("submitOtpBtn").addEventListener("click", async () => {
+  let motp = "";
+  inputs.forEach(inp => motp += inp.value);
+
+  if (motp.length !== 4) {
+    alert("Enter the full 4-digit OTP");
+    return;
+  }
+
+  const response = await fetch("http://localhost:8080/verify-otp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({motp })
+  });
+
+  const data = await response.json();
+  if (data.success) {
+    alert("OTP Verified Successfully!");
+  } else {
+    alert("Incorrect OTP");
+  }
+});
+</script>
+
+
+
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Signup</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f2f2f2;
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .card {
+      background: white;
+      padding: 30px;
+      width: 300px;
+      border-radius: 12px;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.2);
+      text-align: center;
+    }
+
+    h2 {
+      margin-bottom: 15px;
+      color: #333;
+    }
+
+    input {
+      width: 90%;
+      padding: 10px;
+      margin: 10px 0;
+      border-radius: 8px;
+      border: 1px solid #aaa;
+      font-size: 14px;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      background: #0078ff;
+      border: none;
+      color: white;
+      font-size: 16px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #005dcc;
+    }
+
+    #msg {
+      margin-top: 12px;
+      color: red;
+      font-size: 14px;
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="card">
+    <h2>Create Account</h2>
+
+    <input id="username" type="text" placeholder="Choose username">
+    <input id="password" type="password" placeholder="Choose password">
+    <input id="confirm" type="password" placeholder="Confirm password">
+   <label for="university">Select University:</label>
+<select id="university" name="university">
+  <option value="">-- Choose a University --</option>
+
+  <option value="iitb">IIT Bombay</option>
+  <option value="iitd">IIT Delhi</option>
+  <option value="iitm">IIT Madras</option>
+
+  <option value="bits-pilani">BITS Pilani</option>
+
+  <option value="vit">VIT Vellore</option>
+  <option value="srm">SRM University</option>
+  <option value="manipal">Manipal University</option>
+  <option value="du">University of Delhi</option>
+</select>
+
+
+<p id="result"></p>
+
+
+
+
+    <button onclick="signup()">Sign Up</button>
+
+    <p id="msg"></p>
+  </div>
+
+  <script>
+    async function signup() {
+      const user = document.getElementById("username").value.trim();
+      const pass = document.getElementById("password").value.trim();
+      const confirm = document.getElementById("confirm").value.trim();
+      const uni = document.getElementById("university").value;
+    const result = document.getElementById("result");
+
+    if (uni === "") {
+      result.textContent = "Please select a university!";
+    } else {
+      result.textContent = "You selected: " + uni;
+    }
+      const msg = document.getElementById("msg");
+
+      msg.style.display = "none";
+
+      if (!user || !pass || !confirm) {
+        msg.textContent = "Fill all fields";
+        msg.style.display = "block";
+        return;
+      }
+
+      if (pass !== confirm) {
+        msg.textContent = "Passwords do not match";
+        msg.style.display = "block";
+        return;
+      }
+
+      try {
+        const res = await fetch("/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: user, password: pass ,college:uni})
+        });
+
+        const data = await res.json();
+
+        if (data.success) {
+          alert("Account created!");
+          window.location.href = "/login.html";
+        } else {
+          msg.textContent = data.message;
+          msg.style.display = "block";
+        }
+
+      } catch (e) {
+        msg.textContent = "Server error";
+        msg.style.display = "block";
+      }
+    }
+  </script>
+
+</body>
+</html>
